@@ -122,11 +122,24 @@ class Loan extends BaseController
                 "data" => $data
             ];
 
+            
             if (!empty($borrower_id)) {
 
-                $response['salary'] = $this->getBorrowerSalary($borrower_id);
+                $response['salary'] =
+                    $this->getBorrowerSalary($borrower_id);
 
-                $response['payments'] = $this->getLoanPaymentsByYear($borrower_id);
+                $response['payments'] =
+                    $this->getLoanPaymentsByYear($borrower_id);
+
+                // BORROWER INCENTIVES
+                $db = \Config\Database::connect();
+
+                $response['incentives'] = $db
+                    ->table('borrower_incentive')
+                    ->where('borrower_id', $borrower_id)
+                    ->orderBy('incentive_month', 'DESC')
+                    ->get()
+                    ->getResultArray();
 
                 $response['activeLoanCount'] =
                     $this->loanModel->getLoanCount(
@@ -140,6 +153,7 @@ class Loan extends BaseController
                         $borrower_id
                     );
             }
+
 
             return $this->response->setJSON($response);
 
@@ -171,6 +185,18 @@ class Loan extends BaseController
                     'year'
                 );
 
+                 $db = \Config\Database::connect();
+
+            // BORROWER INCENTIVES FOR SELECTED YEAR - PENDING ONLY
+            $incentives = $db
+                ->table('borrower_incentive')
+                ->where('borrower_id', $borrower_id)
+                ->where('YEAR(incentive_month) =', (int)$year)
+                ->where('status', 'PENDING')
+                ->orderBy('incentive_month', 'DESC')
+                ->get()
+                ->getResultArray();
+
             return $this->response->setJSON([
 
                 'isError' => false,
@@ -198,6 +224,7 @@ class Loan extends BaseController
                     $borrower_id,
                     $year
                 ),
+                'incentives' => $incentives
 
 
             ]);
@@ -502,6 +529,8 @@ class Loan extends BaseController
 
         }
     }
+
+    
 
     private function getSalaryByYear(
         int $borrowerId,
@@ -4425,19 +4454,284 @@ class Loan extends BaseController
         }
     }
 
+    // public function addBonusSettlement(
+    //     int $responseCode =
+    //     ResponseInterface::HTTP_OK
+    // )
+    // {
+    //     $db = \Config\Database::connect();
+
+    //     try {
+
+    //         $input =
+    //             $this->getRequestInput(
+    //                 $this->request
+    //             );
+
+    //         $rules = [
+
+    //             'borrower_id' =>
+    //                 'required|numeric',
+
+    //             'loan_id' =>
+    //                 'required|numeric',
+
+    //             'bonus_deduction_id' =>
+    //                 'required|numeric',
+
+    //             'amount' =>
+    //                 'required|numeric',
+
+    //             'deduction_type' =>
+    //                 'required'
+
+    //         ];
+
+    //         if(
+    //             !$this->validateRequest(
+    //                 $input,
+    //                 $rules
+    //             )
+    //         ){
+
+    //             return $this->getResponse([
+
+    //                 'isError' => true,
+
+    //                 'message' =>
+    //                     current(
+    //                         $this->validator
+    //                             ->getErrors()
+    //                     )
+
+    //             ]);
+
+    //         }
+
+    //         /*
+    //         |--------------------------------------------------------------------------
+    //         | CHECK IF ALREADY SETTLED
+    //         |--------------------------------------------------------------------------
+    //         */
+
+    //         $alreadySettled =
+    //             $db->table(
+    //                 'borrower_settlement_details'
+    //             )
+    //             ->where(
+    //                 'bonus_deduction_id',
+    //                 $input['bonus_deduction_id']
+    //             )
+    //             ->countAllResults();
+
+    //         if(
+    //             $alreadySettled > 0
+    //         ){
+
+    //             return $this->getResponse([
+
+    //                 'isError' => true,
+
+    //                 'message' =>
+    //                     'Bonus deduction is already included in a settlement.'
+
+    //             ]);
+
+    //         }
+
+    //         $db->transBegin();
+
+    //         /*
+    //         |--------------------------------------------------------------------------
+    //         | HEADER
+    //         |--------------------------------------------------------------------------
+    //         */
+
+    //         $settlementMonth = $input['settlementMonth'];
+
+    //         $settlementData = [
+
+    //             'borrower_id' =>
+    //                 $input['borrower_id'],
+
+    //             'settlement_month' =>
+    //                 $settlementMonth,
+
+    //             'deficit_amount' =>
+    //                 $input['amount'],
+
+    //             'remarks' =>
+    //                 'BONUS SETTLEMENT - ' .
+    //                 strtoupper(
+    //                     $input['deduction_type']
+    //                 ),
+
+    //             'status' =>
+    //                 'UNPAID',
+
+    //             'created_at' =>
+    //                 date('Y-m-d H:i:s')
+
+    //         ];
+
+    //         $db->table(
+    //             'borrower_settlements'
+    //         )->insert(
+    //             $settlementData
+    //         );
+
+    //         $settlementId =
+    //             $db->insertID();
+
+    //         /*
+    //         |--------------------------------------------------------------------------
+    //         | DETAIL
+    //         |--------------------------------------------------------------------------
+    //         */
+
+    //         $db->table(
+    //             'borrower_settlement_details'
+    //         )->insert([
+
+    //             'settlement_id' =>
+    //                 $settlementId,
+
+    //             'loan_id' =>
+    //                 $input['loan_id'],
+
+    //             'bonus_deduction_id' =>
+    //                 $input['bonus_deduction_id'],
+
+    //             'amount' =>
+    //                 $input['amount'],
+
+    //             'due_amount' =>
+    //                 $input['amount'],
+
+    //             'paid_amount' =>
+    //                 0,
+
+    //             'unpaid_amount' =>
+    //                 $input['amount'],
+
+    //             'created_at' =>
+    //                 date('Y-m-d H:i:s')
+
+    //         ]);
+
+    //         if(
+    //             $db->transStatus()
+    //             === false
+    //         ){
+
+    //             $db->transRollback();
+
+    //             return $this->getResponse([
+
+    //                 'isError' => true,
+
+    //                 'message' =>
+    //                     'Failed to create bonus settlement.'
+
+    //             ]);
+
+    //         }
+
+    //         $db->transCommit();
+
+    //         return $this->getResponse([
+
+    //             'isError' => false,
+
+    //             'settlement_id' =>
+    //                 $settlementId,
+
+    //             'message' =>
+    //                 'Bonus successfully added to settlement.'
+
+    //         ]);
+
+    //     }
+    //     catch(Exception $ex){
+
+    //         $db->transRollback();
+
+    //         return $this->getResponse([
+
+    //             'isError' => true,
+
+    //             'message' =>
+    //                 $ex->getMessage()
+
+    //         ], $responseCode);
+
+    //     }
+    // }
+
+
     public function addBonusSettlement(
-        int $responseCode =
-        ResponseInterface::HTTP_OK
-    )
-    {
+        int $responseCode = ResponseInterface::HTTP_OK
+    ) {
         $db = \Config\Database::connect();
+
+        helper('jwt');
+
+        $userId = null;
+        $username = null;
+
+        /*
+        |--------------------------------------------------------------------------
+        | GET LOGGED-IN USER
+        |--------------------------------------------------------------------------
+        */
 
         try {
 
-            $input =
-                $this->getRequestInput(
-                    $this->request
-                );
+            $authHeader = $this->request->getHeaderLine('Authorization');
+
+            if (!empty($authHeader)) {
+
+                $token = str_replace('Bearer ', '', $authHeader);
+
+                $encodedToken = decodeJWT($token);
+
+                if (isset($encodedToken->data)) {
+
+                    $jwtData = (array) $encodedToken->data;
+
+                    $userId = $jwtData['userid'] ?? null;
+                    $username = $jwtData['email'] ?? null;
+                }
+            }
+
+        } catch (\Throwable $e) {
+
+            log_message('error', 'Audit JWT Error: ' . $e->getMessage());
+        }
+
+        try {
+
+            $input = $this->getRequestInput($this->request);
+
+            /*
+            |--------------------------------------------------------------------------
+            | ACCEPT BOTH SETTLEMENT MONTH FIELD NAMES
+            |--------------------------------------------------------------------------
+            */
+
+            $settlementMonth = trim((string) (
+                $input['settlement_month']
+                ?? $input['settlementMonth']
+                ?? ''
+            ));
+
+            $input['settlement_month'] = $settlementMonth;
+
+            /*
+            |--------------------------------------------------------------------------
+            | VALIDATION
+            |--------------------------------------------------------------------------
+            */
 
             $rules = [
 
@@ -4450,7 +4744,13 @@ class Loan extends BaseController
                 'bonus_deduction_id' =>
                     'required|numeric',
 
+                'settlement_month' =>
+                    'required',
+
                 'amount' =>
+                    'required|numeric',
+
+                'payment_amount' =>
                     'required|numeric',
 
                 'deduction_type' =>
@@ -4458,186 +4758,795 @@ class Loan extends BaseController
 
             ];
 
-            if(
-                !$this->validateRequest(
-                    $input,
-                    $rules
-                )
-            ){
+            if (!$this->validateRequest($input, $rules)) {
 
                 return $this->getResponse([
 
                     'isError' => true,
 
                     'message' =>
-                        current(
-                            $this->validator
-                                ->getErrors()
-                        )
+                        current($this->validator->getErrors()),
 
-                ]);
+                    'errors' =>
+                        $this->validator->getErrors()
 
+                ], ResponseInterface::HTTP_BAD_REQUEST);
             }
 
             /*
             |--------------------------------------------------------------------------
-            | CHECK IF ALREADY SETTLED
+            | VALIDATE SETTLEMENT MONTH FORMAT
             |--------------------------------------------------------------------------
             */
 
-            $alreadySettled =
-                $db->table(
-                    'borrower_settlement_details'
+            if (
+                !preg_match(
+                    '/^\d{4}-(0[1-9]|1[0-2])$/',
+                    $settlementMonth
                 )
-                ->where(
-                    'bonus_deduction_id',
-                    $input['bonus_deduction_id']
-                )
-                ->countAllResults();
-
-            if(
-                $alreadySettled > 0
-            ){
+            ) {
 
                 return $this->getResponse([
-
                     'isError' => true,
-
-                    'message' =>
-                        'Bonus deduction is already included in a settlement.'
-
-                ]);
-
+                    'message' => 'Invalid settlement month. Use YYYY-MM format.'
+                ], ResponseInterface::HTTP_BAD_REQUEST);
             }
+
+            $borrowerId = (int) $input['borrower_id'];
+            $loanId = (int) $input['loan_id'];
+            $bonusDeductionId = (int) $input['bonus_deduction_id'];
+
+            $requestedAmount = round((float) $input['amount'], 2);
+            $paymentAmount = round((float) $input['payment_amount'], 2);
+
+            if (
+                $requestedAmount <= 0 ||
+                $paymentAmount < 0 ||
+                $paymentAmount > $requestedAmount
+            ) {
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'Invalid total amount or payment amount.'
+                ], ResponseInterface::HTTP_BAD_REQUEST);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | START TRANSACTION
+            |--------------------------------------------------------------------------
+            */
 
             $db->transBegin();
 
-            /*
-            |--------------------------------------------------------------------------
-            | HEADER
-            |--------------------------------------------------------------------------
-            */
-
-            $settlementMonth = $input['settlementMonth'];
-
-            $settlementData = [
-
-                'borrower_id' =>
-                    $input['borrower_id'],
-
-                'settlement_month' =>
-                    $settlementMonth,
-
-                'deficit_amount' =>
-                    $input['amount'],
-
-                'remarks' =>
-                    'BONUS SETTLEMENT - ' .
-                    strtoupper(
-                        $input['deduction_type']
-                    ),
-
-                'status' =>
-                    'UNPAID',
-
-                'created_at' =>
-                    date('Y-m-d H:i:s')
-
-            ];
-
-            $db->table(
-                'borrower_settlements'
-            )->insert(
-                $settlementData
-            );
-
-            $settlementId =
-                $db->insertID();
+            $now = date('Y-m-d H:i:s');
+            $today = date('Y-m-d');
 
             /*
             |--------------------------------------------------------------------------
-            | DETAIL
+            | VERIFY LOAN BELONGS TO BORROWER
             |--------------------------------------------------------------------------
             */
 
-            $db->table(
-                'borrower_settlement_details'
-            )->insert([
+            $loan = $db->table('loans')
+                ->where('loan_id', $loanId)
+                ->where('borrower_id', $borrowerId)
+                ->get()
+                ->getRowArray();
 
-                'settlement_id' =>
-                    $settlementId,
-
-                'loan_id' =>
-                    $input['loan_id'],
-
-                'bonus_deduction_id' =>
-                    $input['bonus_deduction_id'],
-
-                'amount' =>
-                    $input['amount'],
-
-                'due_amount' =>
-                    $input['amount'],
-
-                'paid_amount' =>
-                    0,
-
-                'unpaid_amount' =>
-                    $input['amount'],
-
-                'created_at' =>
-                    date('Y-m-d H:i:s')
-
-            ]);
-
-            if(
-                $db->transStatus()
-                === false
-            ){
+            if (!$loan) {
 
                 $db->transRollback();
 
                 return $this->getResponse([
-
                     'isError' => true,
-
-                    'message' =>
-                        'Failed to create bonus settlement.'
-
-                ]);
-
+                    'message' => 'Invalid loan or borrower.'
+                ], ResponseInterface::HTTP_BAD_REQUEST);
             }
+
+            /*
+            |--------------------------------------------------------------------------
+            | VERIFY BONUS DEDUCTION
+            |--------------------------------------------------------------------------
+            */
+
+            $bonusDeduction = $db->query(
+                "SELECT *
+                FROM loan_bonus_deductions
+                WHERE bonus_deduction_id = ?
+                AND loan_id = ?
+                FOR UPDATE",
+                [$bonusDeductionId, $loanId]
+            )->getRowArray();
+
+            if (!$bonusDeduction) {
+
+                $db->transRollback();
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'Bonus deduction record not found.'
+                ], ResponseInterface::HTTP_BAD_REQUEST);
+            }
+
+            if ((int) $bonusDeduction['is_paid'] === 1) {
+
+                $db->transRollback();
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'This bonus deduction has already been paid.'
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | GET AUTHORITATIVE TOTAL BONUS AMOUNT
+            |--------------------------------------------------------------------------
+            */
+
+            $totalAmount = round(
+                (float) $bonusDeduction['amount'],
+                2
+            );
+
+            if ($totalAmount <= 0) {
+
+                $db->transRollback();
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'Invalid bonus deduction amount.'
+                ]);
+            }
+
+            // Prevent the frontend from sending an amount different
+            // from the actual bonus deduction amount.
+            if (abs(($requestedAmount + $input['payment_amount']) - $totalAmount) > 0.009) {
+
+                $db->transRollback();
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'The submitted amount does not match the bonus deduction amount.',
+                    'database_amount' => $totalAmount,
+                    'submitted_amount' => $requestedAmount
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | COMPUTE PAYMENT AND SETTLEMENT AMOUNTS
+            |--------------------------------------------------------------------------
+            */
+
+            $paymentAmount = round($paymentAmount, 2);
+
+            $settlementAmount = round(
+                $totalAmount - $paymentAmount,
+                2
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | CHECK IF BONUS IS ALREADY INCLUDED IN A SETTLEMENT
+            |--------------------------------------------------------------------------
+            */
+
+            $alreadySettled = $db->table('borrower_settlement_details')
+                ->where('bonus_deduction_id', $bonusDeductionId)
+                ->countAllResults();
+
+            if ($alreadySettled > 0) {
+
+                $db->transRollback();
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'Bonus deduction is already included in a settlement.'
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | PREPARE SCHEDULE PAYMENT ALLOCATION
+            |--------------------------------------------------------------------------
+            */
+
+            $allocatedPayments = [];
+
+            if ($paymentAmount > 0) {
+
+                /*
+                |--------------------------------------------------------------------------
+                | GET OUTSTANDING LOAN SCHEDULES
+                |--------------------------------------------------------------------------
+                */
+
+                $schedules = $db->query(
+                    "SELECT *
+                    FROM loan_schedule
+                    WHERE loan_id = ?
+                    AND status IN ('UNPAID', 'PARTIAL')
+                    ORDER BY due_date ASC
+                    FOR UPDATE",
+                    [$loanId]
+                )->getResultArray();
+
+                $remainingPayment = $paymentAmount;
+
+                /*
+                |--------------------------------------------------------------------------
+                | ALLOCATE PAYMENT TO SCHEDULES
+                |--------------------------------------------------------------------------
+                */
+
+                foreach ($schedules as $schedule) {
+
+                    if ($remainingPayment <= 0.009) {
+                        break;
+                    }
+
+                    $scheduleId = $schedule['schedule_id'];
+
+                    $penaltyRemaining = max(
+                        0,
+                        (float) $schedule['penalty_due'] -
+                        (float) $schedule['penalty_paid']
+                    );
+
+                    $interestRemaining = max(
+                        0,
+                        (float) $schedule['interest_due'] -
+                        (float) $schedule['interest_paid']
+                    );
+
+                    $principalRemaining = max(
+                        0,
+                        (float) $schedule['principal_due'] -
+                        (float) $schedule['principal_paid']
+                    );
+
+                    $penaltyPaid = 0;
+                    $interestPaid = 0;
+                    $principalPaid = 0;
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | PENALTY FIRST
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if (
+                        $remainingPayment > 0 &&
+                        $penaltyRemaining > 0
+                    ) {
+
+                        $penaltyPaid = min(
+                            $remainingPayment,
+                            $penaltyRemaining
+                        );
+
+                        $remainingPayment -= $penaltyPaid;
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | INTEREST SECOND
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if (
+                        $remainingPayment > 0 &&
+                        $interestRemaining > 0
+                    ) {
+
+                        $interestPaid = min(
+                            $remainingPayment,
+                            $interestRemaining
+                        );
+
+                        $remainingPayment -= $interestPaid;
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | PRINCIPAL LAST
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if (
+                        $remainingPayment > 0 &&
+                        $principalRemaining > 0
+                    ) {
+
+                        $principalPaid = min(
+                            $remainingPayment,
+                            $principalRemaining
+                        );
+
+                        $remainingPayment -= $principalPaid;
+                    }
+
+                    $penaltyPaid = round($penaltyPaid, 2);
+                    $interestPaid = round($interestPaid, 2);
+                    $principalPaid = round($principalPaid, 2);
+
+                    $appliedAmount = round(
+                        $penaltyPaid +
+                        $interestPaid +
+                        $principalPaid,
+                        2
+                    );
+
+                    if ($appliedAmount <= 0) {
+                        continue;
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | COMPUTE UPDATED SCHEDULE AMOUNTS
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $updatedPenaltyPaid = round(
+                        (float) $schedule['penalty_paid'] + $penaltyPaid,
+                        2
+                    );
+
+                    $updatedInterestPaid = round(
+                        (float) $schedule['interest_paid'] + $interestPaid,
+                        2
+                    );
+
+                    $updatedPrincipalPaid = round(
+                        (float) $schedule['principal_paid'] + $principalPaid,
+                        2
+                    );
+
+                    $remainingPenalty = max(
+                        0,
+                        (float) $schedule['penalty_due'] - $updatedPenaltyPaid
+                    );
+
+                    $remainingInterest = max(
+                        0,
+                        (float) $schedule['interest_due'] - $updatedInterestPaid
+                    );
+
+                    $remainingPrincipal = max(
+                        0,
+                        (float) $schedule['principal_due'] - $updatedPrincipalPaid
+                    );
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | DETERMINE SCHEDULE STATUS
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if (
+                        $remainingPenalty <= 0.009 &&
+                        $remainingInterest <= 0.009 &&
+                        $remainingPrincipal <= 0.009
+                    ) {
+
+                        $status = 'PAID';
+
+                    } else {
+
+                        $status = 'PARTIAL';
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | UPDATE LOAN SCHEDULE
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $db->table('loan_schedule')
+                        ->where('schedule_id', $scheduleId)
+                        ->update([
+
+                            'penalty_paid' =>
+                                $updatedPenaltyPaid,
+
+                            'interest_paid' =>
+                                $updatedInterestPaid,
+
+                            'principal_paid' =>
+                                $updatedPrincipalPaid,
+
+                            'status' =>
+                                $status
+
+                        ]);
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | SAVE PAYMENT FOR INSERTION
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $allocatedPayments[] = [
+
+                        'loan_id' =>
+                            $loanId,
+
+                        'schedule_id' =>
+                            $scheduleId,
+
+                        'bonus_deduction_id' =>
+                            $bonusDeductionId,
+
+                        'payment_date' =>
+                            $today,
+
+                        'payment_month' =>
+                            $settlementMonth,
+
+                        'payment_type' =>
+                            'Interest',
+
+                        'principal_amount' =>
+                            $principalPaid,
+
+                        'interest_amount' =>
+                            $interestPaid,
+
+                        'penalty_amount' =>
+                            $penaltyPaid,
+
+                        'total_amount' =>
+                            $appliedAmount,
+
+                        'or_number' =>
+                            'INCENTIVE-' . $bonusDeductionId,
+
+                        'remarks' =>
+                            'BONUS INCENTIVE PAYMENT - ' .
+                            strtoupper($bonusDeduction['deduction_type']),
+
+                        'collected_by' =>
+                            $userId,
+
+                        'payment_source' =>
+                            'INCENTIVE',
+
+                        'status' =>
+                            'ACTIVE',
+
+                        'created_at' =>
+                            $now
+
+                    ];
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | VERIFY FULL PAYMENT CAN BE APPLIED
+                |--------------------------------------------------------------------------
+                */
+
+                if ($remainingPayment > 0.009) {
+
+                    $db->transRollback();
+
+                    return $this->getResponse([
+                        'isError' => true,
+                        'message' =>
+                            'The payment amount exceeds the outstanding loan balance. Remaining unapplied amount: ₱' .
+                            number_format($remainingPayment, 2)
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | INSERT LOAN PAYMENT RECORDS
+                |--------------------------------------------------------------------------
+                */
+
+                foreach ($allocatedPayments as $payment) {
+
+                    $db->table('loan_payments')->insert($payment);
+                }
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | FIND EXISTING SETTLEMENT IF THERE IS A REMAINING AMOUNT
+            |--------------------------------------------------------------------------
+            */
+
+            $settlementId = null;
+
+            if ($settlementAmount > 0) {
+
+                $existingSettlement = $db->query(
+                    "SELECT *
+                    FROM borrower_settlements
+                    WHERE borrower_id = ?
+                    AND settlement_month = ?
+                    LIMIT 1
+                    FOR UPDATE",
+                    [
+                        $borrowerId,
+                        $settlementMonth
+                    ]
+                )->getRowArray();
+
+                /*
+                |--------------------------------------------------------------------------
+                | USE EXISTING SETTLEMENT
+                |--------------------------------------------------------------------------
+                */
+
+                if ($existingSettlement) {
+
+                    if ($existingSettlement['status'] !== 'UNPAID') {
+
+                        $db->transRollback();
+
+                        return $this->getResponse([
+                            'isError' => true,
+                            'message' => 'The existing settlement is not available for additional items.'
+                        ]);
+                    }
+
+                    $settlementId = (int) $existingSettlement['settlement_id'];
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | INCREASE SETTLEMENT DEFICIT
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $db->table('borrower_settlements')
+                        ->where('settlement_id', $settlementId)
+                        ->set(
+                            'deficit_amount',
+                            'deficit_amount + ' . $settlementAmount,
+                            false
+                        )
+                        ->update();
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | UPDATE SETTLEMENT REMARKS
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $existingRemarks = trim(
+                        (string) ($existingSettlement['remarks'] ?? '')
+                    );
+
+                    $bonusRemark = 'BONUS - ' .
+                        strtoupper($bonusDeduction['deduction_type']);
+
+                    $updatedRemarks = empty($existingRemarks)
+                        ? $bonusRemark
+                        : $existingRemarks . ' | ' . $bonusRemark;
+
+                    $db->table('borrower_settlements')
+                        ->where('settlement_id', $settlementId)
+                        ->update([
+                            'remarks' => $updatedRemarks
+                        ]);
+
+                } else {
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | CREATE NEW SETTLEMENT HEADER
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $settlementData = [
+
+                        'borrower_id' =>
+                            $borrowerId,
+
+                        'settlement_month' =>
+                            $settlementMonth,
+
+                        'deficit_amount' =>
+                            $settlementAmount,
+
+                        'remarks' =>
+                            'BONUS SETTLEMENT - ' .
+                            strtoupper($bonusDeduction['deduction_type']),
+
+                        'status' =>
+                            'UNPAID',
+
+                        'settled_at' =>
+                            null,
+
+                        'settlement_loan_id' =>
+                            null,
+
+                        'created_at' =>
+                            $now
+
+                    ];
+
+                    $db->table('borrower_settlements')
+                        ->insert($settlementData);
+
+                    $settlementId = $db->insertID();
+
+                    if (!$settlementId) {
+
+                        $db->transRollback();
+
+                        return $this->getResponse([
+                            'isError' => true,
+                            'message' => 'Failed to create settlement header.'
+                        ]);
+                    }
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | CREATE BONUS SETTLEMENT DETAIL
+                |--------------------------------------------------------------------------
+                */
+
+                $detailData = [
+
+                    'settlement_id' =>
+                        $settlementId,
+
+                    'loan_id' =>
+                        $loanId,
+
+                    'bonus_deduction_id' =>
+                        $bonusDeductionId,
+
+                    'amount' =>
+                        $settlementAmount,
+
+                    'due_amount' =>
+                        $settlementAmount,
+
+                    'paid_amount' =>
+                        0,
+
+                    'unpaid_amount' =>
+                        $settlementAmount,
+
+                    'created_at' =>
+                        $now
+
+                ];
+
+                $db->table('borrower_settlement_details')
+                    ->insert($detailData);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | CHECK TRANSACTION STATUS
+            |--------------------------------------------------------------------------
+            */
+
+            if ($db->transStatus() === false) {
+
+                $db->transRollback();
+
+                return $this->getResponse([
+                    'isError' => true,
+                    'message' => 'Transaction failed. No changes were saved.'
+                ]);
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | COMMIT
+            |--------------------------------------------------------------------------
+            */
 
             $db->transCommit();
 
+            /*
+            |--------------------------------------------------------------------------
+            | AUDIT LOG
+            |--------------------------------------------------------------------------
+            */
+
+            $this->createAuditLog(
+                'BORROWER_SETTLEMENT',
+                $settlementId ?? $bonusDeductionId,
+                'CREATE',
+                null,
+                [
+
+                    'borrower_id' =>
+                        $borrowerId,
+
+                    'loan_id' =>
+                        $loanId,
+
+                    'bonus_deduction_id' =>
+                        $bonusDeductionId,
+
+                    'total_amount' =>
+                        $totalAmount,
+
+                    'payment_amount' =>
+                        $paymentAmount,
+
+                    'settlement_amount' =>
+                        $settlementAmount,
+
+                    'settlement_id' =>
+                        $settlementId,
+
+                    'settlement_month' =>
+                        $settlementMonth,
+
+                    'created_by' =>
+                        $userId,
+
+                    'username' =>
+                        $username
+
+                ],
+                'Bonus amount allocated between loan payment and settlement'
+            );
+
+            /*
+            |--------------------------------------------------------------------------
+            | RESPONSE
+            |--------------------------------------------------------------------------
+            */
+
             return $this->getResponse([
 
-                'isError' => false,
+                'isError' =>
+                    false,
 
                 'settlement_id' =>
                     $settlementId,
 
+                'total_amount' =>
+                    $totalAmount,
+
+                'payment_amount' =>
+                    $paymentAmount,
+
+                'settlement_amount' =>
+                    $settlementAmount,
+
                 'message' =>
-                    'Bonus successfully added to settlement.'
+                    'Bonus successfully processed. Payment: ₱' .
+                    number_format($paymentAmount, 2) .
+                    ' | Settlement: ₱' .
+                    number_format($settlementAmount, 2)
 
             ]);
 
-        }
-        catch(Exception $ex){
+        } catch (\Throwable $ex) {
 
             $db->transRollback();
 
+            log_message(
+                'error',
+                'Bonus Settlement Error: ' . $ex->getMessage()
+            );
+
             return $this->getResponse([
 
-                'isError' => true,
+                'isError' =>
+                    true,
 
                 'message' =>
                     $ex->getMessage()
 
             ], $responseCode);
-
         }
     }
+
             
     public function addSalaryPayment(
         int $responseCode =
@@ -6211,6 +7120,73 @@ class Loan extends BaseController
             $data
         );
 
+
+        $pdf->load_view2_portrait(
+            $data['title'],
+            $html
+        );
+    }
+
+    public function salaryAcknowledgement()
+    {
+        /*
+        |--------------------------------------------------------------------------
+        | Get Salary Amount
+        |--------------------------------------------------------------------------
+        */
+
+        $salary = $this->request->getGet('salary');
+
+        if ($salary === null || $salary === '' || !is_numeric($salary)) {
+
+            return $this->response
+                ->setStatusCode(400)
+                ->setBody('Invalid salary amount.');
+
+        }
+
+        $salary = (float) $salary;
+
+        if ($salary < 0) {
+
+            return $this->response
+                ->setStatusCode(400)
+                ->setBody('Invalid salary amount.');
+
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | PDF Data
+        |--------------------------------------------------------------------------
+        */
+
+        $data = [
+
+            'salary' => $salary,
+
+            'date' => date('F d, Y'),
+
+            'representative' => 'INDO-PACIFIC LENDING CORPORATION',
+
+            'title' => 'Salary Payment Acknowledgement'
+
+        ];
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Generate PDF
+        |--------------------------------------------------------------------------
+        */
+
+        $pdf = new Pdf();
+
+        $html = view(
+            'pdf/salary_payment_acknowledgement',
+            $data
+        );
 
         $pdf->load_view2_portrait(
             $data['title'],
