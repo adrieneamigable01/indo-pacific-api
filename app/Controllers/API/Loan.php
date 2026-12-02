@@ -7136,12 +7136,20 @@ class Loan extends BaseController
         */
 
         $salary = $this->request->getGet('salary');
+        $currentMonth = $this->request->getGet('currentMonth');
 
         if ($salary === null || $salary === '' || !is_numeric($salary)) {
 
             return $this->response
                 ->setStatusCode(400)
                 ->setBody('Invalid salary amount.');
+
+        }
+        if ($currentMonth === null || $currentMonth === '' ) {
+
+            return $this->response
+                ->setStatusCode(400)
+                ->setBody('Invalid date.');
 
         }
 
@@ -7165,6 +7173,7 @@ class Loan extends BaseController
         $data = [
 
             'salary' => $salary,
+            'currentMonth' => $currentMonth,
 
             'date' => date('F d, Y'),
 

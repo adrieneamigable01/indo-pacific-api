@@ -163,7 +163,14 @@
                 background-color: #f3f5f7;
                 font-weight: bold;
             ">
-                Date Credited
+                Month of
+            </td>
+
+            <td style="
+                padding: 12px;
+                border: 1px solid #ccc;
+            ">
+                <?= esc($currentMonth) ?>
             </td>
         </tr>
 
