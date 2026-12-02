@@ -170,7 +170,9 @@
                 padding: 12px;
                 border: 1px solid #ccc;
             ">
-                <?= esc($currentMonth) ?>
+                <?= !empty($currentMonth)
+                ? date('F Y', strtotime($currentMonth . '-01'))
+                : '' ?>
             </td>
         </tr>
 
