@@ -165,13 +165,6 @@
             ">
                 Date Credited
             </td>
-
-            <td style="
-                padding: 12px;
-                border: 1px solid #ccc;
-            ">
-                <?= esc($date) ?>
-            </td>
         </tr>
 
     </table>
