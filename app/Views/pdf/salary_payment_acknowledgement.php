@@ -3,7 +3,6 @@
 <html>
 <head>
     <meta charset="UTF-8">
-
     <title><?= esc($title) ?></title>
 </head>
 
@@ -11,96 +10,196 @@
     padding: 40px;
     margin: 0;
     font-family: Arial, sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #222;
 ">
 
     <!-- HEADER -->
     <table style="
         width: 100%;
         border-collapse: collapse;
+        border-bottom: 2px solid #1f3b5b;
+        padding-bottom: 15px;
     ">
         <tr>
-            <td style="text-align: center;">
+            <td style="text-align: center; padding-bottom: 15px;">
 
                 <div style="
                     font-size: 21px;
                     font-weight: bold;
+                    color: #1f3b5b;
+                    letter-spacing: 0.5px;
                 ">
                     INDO-PACIFIC LENDING CORPORATION
                 </div>
 
                 <div style="
-                    font-size: 17px;
-                    font-weight: bold;
-                    margin-top: 5px;
+                    font-size: 11px;
+                    color: #666;
+                    margin-top: 3px;
                 ">
-                    SALARY PAYMENT ACKNOWLEDGEMENT
+                    SALARY CREDIT CONFIRMATION
                 </div>
 
             </td>
         </tr>
     </table>
 
-    <br><br>
+    <br>
 
-    <!-- DATE -->
-    <div style="text-align: right;">
-        <b>Date:</b> <?= esc($date) ?>
+    <!-- DOCUMENT TITLE -->
+    <div style="
+        text-align: center;
+        font-size: 18px;
+        font-weight: bold;
+        letter-spacing: 1px;
+        margin-top: 10px;
+    ">
+        SALARY CREDIT ACKNOWLEDGEMENT
+    </div>
+
+    <div style="
+        text-align: center;
+        font-size: 11px;
+        color: #666;
+        margin-top: 4px;
+    ">
+        OFFICIAL RECORD OF SALARY CREDIT
     </div>
 
     <br><br>
 
+    <!-- DATE -->
+    <table style="width: 100%;">
+        <tr>
+            <td style="text-align: right;">
+                <b>Date Issued:</b> <?= esc($date) ?>
+            </td>
+        </tr>
+    </table>
+
+    <br>
+
     <!-- ACKNOWLEDGEMENT -->
     <p style="text-align: justify;">
-
-        This document acknowledges the salary amount recorded
-        and presented for payment processing by
+        This is to formally acknowledge and confirm that the salary
+        amount indicated below has been credited to the employee's
+        designated bank/ATM account by
         <b>INDO-PACIFIC LENDING CORPORATION</b>.
-
     </p>
 
-    <br><br>
+    <p style="text-align: justify;">
+        The amount stated herein represents the salary credited to
+        the employee's account and is acknowledged as received
+        through the said account. This document serves as proof
+        and reference of the salary credit.
+    </p>
 
-    <!-- SALARY AMOUNT -->
+    <br>
+
+    <!-- CREDIT DETAILS -->
+    <div style="
+        font-size: 13px;
+        font-weight: bold;
+        color: #1f3b5b;
+        border-bottom: 1px solid #ccc;
+        padding-bottom: 7px;
+    ">
+        SALARY CREDIT DETAILS
+    </div>
+
+    <br>
+
     <table style="
         width: 100%;
         border-collapse: collapse;
-        margin-top: 10px;
     ">
 
         <tr>
             <td style="
-                border: 1px solid #000;
-                padding: 15px;
+                width: 40%;
+                padding: 12px;
+                border: 1px solid #ccc;
+                background-color: #f3f5f7;
                 font-weight: bold;
-                font-size: 16px;
-                background-color: #e8e8e8;
             ">
-                SALARY AMOUNT
+                Credit Description
             </td>
 
             <td style="
-                border: 1px solid #000;
-                padding: 15px;
-                text-align: right;
+                padding: 12px;
+                border: 1px solid #ccc;
+            ">
+                Salary Credit
+            </td>
+        </tr>
+
+        <tr>
+            <td style="
+                padding: 12px;
+                border: 1px solid #ccc;
+                background-color: #f3f5f7;
                 font-weight: bold;
-                font-size: 20px;
+            ">
+                Credited Amount
+            </td>
+
+            <td style="
+                padding: 15px;
+                border: 1px solid #ccc;
+                font-size: 23px;
+                font-weight: bold;
+                color: #1f3b5b;
             ">
                 PHP <?= number_format($salary, 2) ?>
             </td>
         </tr>
 
+        <tr>
+            <td style="
+                padding: 12px;
+                border: 1px solid #ccc;
+                background-color: #f3f5f7;
+                font-weight: bold;
+            ">
+                Date Credited
+            </td>
+
+            <td style="
+                padding: 12px;
+                border: 1px solid #ccc;
+            ">
+                <?= esc($date) ?>
+            </td>
+        </tr>
+
     </table>
+
+    <br><br>
+
+    <!-- IMPORTANT NOTE -->
+    <div style="
+        border-left: 3px solid #1f3b5b;
+        background-color: #f3f5f7;
+        padding: 12px 15px;
+        font-size: 11px;
+    ">
+        <b>IMPORTANT NOTICE</b>
+        <br>
+        This acknowledgement is issued as confirmation of the
+        salary amount credited to the employee's designated account.
+        It is not a cash disbursement or cash payment receipt.
+    </div>
 
     <br><br><br>
 
     <!-- SIGNATURE -->
-    <div>
-        <b>Processed by:</b>
+    <div style="font-weight: bold;">
+        AUTHORIZED BY:
     </div>
 
-    <br><br><br>
+    <br><br>
 
     <table style="
         width: 100%;
@@ -112,15 +211,21 @@
                 width: 50%;
                 text-align: center;
                 vertical-align: top;
+                padding: 10px;
             ">
 
                 <b>
                     <?= esc($_SESSION['name'] ?? '') ?>
                 </b>
 
-                <br>
-
-                ( BPLC STAFF )
+                <div style="
+                    border-top: 1px solid #000;
+                    margin-top: 8px;
+                    padding-top: 5px;
+                    font-size: 11px;
+                ">
+                    Authorized Company Representative
+                </div>
 
             </td>
 
@@ -128,18 +233,39 @@
                 width: 50%;
                 text-align: center;
                 vertical-align: top;
+                padding: 10px;
             ">
 
-                __________________________
+                <b>____________________________</b>
 
-                <br>
-
-                ( EMPLOYEE / BORROWER )
+                <div style="
+                    border-top: 1px solid #000;
+                    margin-top: 8px;
+                    padding-top: 5px;
+                    font-size: 11px;
+                ">
+                    Employee / Borrower Acknowledgement
+                </div>
 
             </td>
 
         </tr>
     </table>
+
+    <br><br>
+
+    <!-- FOOTER -->
+    <div style="
+        border-top: 1px solid #ccc;
+        padding-top: 10px;
+        text-align: center;
+        font-size: 10px;
+        color: #777;
+    ">
+        INDO-PACIFIC LENDING CORPORATION
+        <br>
+        This document is issued for salary credit acknowledgement and record purposes.
+    </div>
 
 </body>
 </html>
